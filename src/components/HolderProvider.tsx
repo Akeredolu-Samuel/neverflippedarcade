@@ -24,6 +24,7 @@ import type { BadgeTier, OwnedNFT, VerificationResult } from '@/lib/types';
 interface HolderContextValue {
   address: string | undefined;
   isConnected: boolean;
+  isPastedMode: boolean;
   chainId: number;
   isWrongNetwork: boolean;
   switchToRequiredChain: () => void;
@@ -32,6 +33,8 @@ interface HolderContextValue {
   activeNft: OwnedNFT | null;
   selectNft: (tokenId: number) => void;
   refreshVerification: () => Promise<void>;
+  scanWallet: (walletAddress: string) => void;
+  clearPastedWallet: () => void;
   isDevPreview: boolean;
   devBadge: BadgeTier;
   enableDevPreview: (tier: BadgeTier) => void;
@@ -79,11 +82,18 @@ function HolderStateManager({ children }: { children: ReactNode }) {
     null
   );
   const [selectedTokenId, setSelectedTokenId] = useState<number | null>(null);
+  const [pastedAddress, setPastedAddress] = useState<string | null>(null);
   const [isDevPreview, setIsDevPreview] = useState(false);
   const [devBadge, setDevBadge] = useState<BadgeTier>('GOLD');
 
+  const effectiveAddress = isDevPreview
+    ? '0xDEV00000000000000000000000000000000MODE'
+    : pastedAddress || address;
+  const isPastedMode = Boolean(pastedAddress && !isDevPreview);
+  const effectiveConnected = isConnected || isPastedMode || isDevPreview;
+
   const isWrongNetwork = Boolean(
-    isConnected && chainId !== CONFIGURED_CHAIN_ID && !isDevPreview
+    isConnected && !isPastedMode && chainId !== CONFIGURED_CHAIN_ID && !isDevPreview
   );
 
   const runVerify = useCallback(async (wallet: string) => {
@@ -121,14 +131,17 @@ function HolderStateManager({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (isConnected && address) {
+    if (pastedAddress) {
+      setIsDevPreview(false);
+      void runVerify(pastedAddress);
+    } else if (isConnected && address) {
       setIsDevPreview(false);
       void runVerify(address);
     } else {
       setVerification(null);
       setSelectedTokenId(null);
     }
-  }, [isConnected, address, chainId, runVerify]);
+  }, [pastedAddress, isConnected, address, chainId, runVerify]);
 
   const activeNft = useMemo<OwnedNFT | null>(() => {
     if (isDevPreview && IS_DEV_MODE_ALLOWED) {
@@ -144,7 +157,7 @@ function HolderStateManager({ children }: { children: ReactNode }) {
 
   const hasAccess = Boolean(
     (isDevPreview && IS_DEV_MODE_ALLOWED) ||
-      (isConnected && !isWrongNetwork && verification?.verified && activeNft)
+      (effectiveConnected && !isWrongNetwork && verification?.verified && activeNft)
   );
 
   const switchToRequiredChain = useCallback(() => {
@@ -154,11 +167,26 @@ function HolderStateManager({ children }: { children: ReactNode }) {
   }, [switchChain]);
 
   const refreshVerification = useCallback(async () => {
-    if (address) await runVerify(address);
-  }, [address, runVerify]);
+    const target = pastedAddress || address;
+    if (target) await runVerify(target);
+  }, [pastedAddress, address, runVerify]);
+
+  const scanWallet = useCallback((walletAddress: string) => {
+    const trimmed = walletAddress.trim();
+    if (!trimmed) return;
+    setIsDevPreview(false);
+    setPastedAddress(trimmed);
+  }, []);
+
+  const clearPastedWallet = useCallback(() => {
+    setPastedAddress(null);
+    setVerification(null);
+    setSelectedTokenId(null);
+  }, []);
 
   const enableDevPreview = useCallback((tier: BadgeTier) => {
     if (!IS_DEV_MODE_ALLOWED) return;
+    setPastedAddress(null);
     setDevBadge(tier);
     setIsDevPreview(true);
   }, []);
@@ -168,8 +196,9 @@ function HolderStateManager({ children }: { children: ReactNode }) {
   }, []);
 
   const value: HolderContextValue = {
-    address: isDevPreview ? '0xDEV00000000000000000000000000000000MODE' : address,
-    isConnected: isConnected || isDevPreview,
+    address: effectiveAddress,
+    isConnected: effectiveConnected,
+    isPastedMode,
     chainId,
     isWrongNetwork,
     switchToRequiredChain,
@@ -178,6 +207,8 @@ function HolderStateManager({ children }: { children: ReactNode }) {
     activeNft,
     selectNft: setSelectedTokenId,
     refreshVerification,
+    scanWallet,
+    clearPastedWallet,
     isDevPreview,
     devBadge,
     enableDevPreview,

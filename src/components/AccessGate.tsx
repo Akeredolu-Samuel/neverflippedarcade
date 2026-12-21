@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { ConnectButton } from '@rainbow-me/rainbowkit';
-import { Loader2, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Loader2, RefreshCw, AlertTriangle, Search } from 'lucide-react';
 import {
   CHAIN_NAMES,
   COLLECTION_SUPPLY,
@@ -15,17 +16,34 @@ import { useHolder } from './HolderProvider';
 export function AccessGate() {
   const {
     isConnected,
+    isPastedMode,
     address,
     verifying,
     verification,
     isWrongNetwork,
     switchToRequiredChain,
     refreshVerification,
+    scanWallet,
+    clearPastedWallet,
     enableDevPreview,
   } = useHolder();
 
+  const [walletInput, setWalletInput] = useState('');
+  const [inputError, setInputError] = useState<string | null>(null);
+
   const chainName =
     CHAIN_NAMES[CONFIGURED_CHAIN_ID] || `Chain ${CONFIGURED_CHAIN_ID}`;
+
+  function handleScan(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = walletInput.trim();
+    if (!/^0x[a-fA-F0-9]{40}$/.test(trimmed)) {
+      setInputError('Please enter a valid 0x EVM wallet address (42 characters).');
+      return;
+    }
+    setInputError(null);
+    scanWallet(trimmed);
+  }
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center px-4 py-12 text-center">
@@ -49,16 +67,47 @@ export function AccessGate() {
 
       {!isConnected ? (
         <>
-          <h1 className="mb-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Connect to enter NEVERFLIPPED
+          <h1 className="mb-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            Verify your wallet to enter NEVERFLIPPED
           </h1>
-          <p className="mb-8 max-w-lg text-sm leading-relaxed text-slate-400">
-            Access to NEVERFALL is restricted to verified holders of the
-            NeverFlipped NFT collection. Your holding duration determines your
-            badge tier: Iron (0–29 days), Gold (30–89 days), or Diamond (90+
-            days).
+          <p className="mb-7 max-w-lg text-sm leading-relaxed text-slate-400">
+            No wallet connection or signature required. Simply paste your wallet
+            address below to scan {chainName} for NeverFlipped NFTs and unlock
+            the arcade.
           </p>
-          <div className="mb-6">
+
+          <form
+            onSubmit={handleScan}
+            className="mb-4 flex w-full max-w-md flex-col gap-2.5 sm:flex-row"
+          >
+            <input
+              type="text"
+              value={walletInput}
+              onChange={(e) => {
+                setWalletInput(e.target.value);
+                if (inputError) setInputError(null);
+              }}
+              placeholder="Paste wallet address (0x...)"
+              className="flex-1 rounded-lg border border-white/15 bg-[#070d1c] px-4 py-2.5 font-mono text-xs text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-sky-400 px-5 py-2.5 text-xs font-semibold tracking-wider text-slate-950 transition hover:bg-sky-300"
+            >
+              <Search className="h-3.5 w-3.5" />
+              SCAN WALLET
+            </button>
+          </form>
+          {inputError && (
+            <p className="mb-4 text-xs text-rose-400">{inputError}</p>
+          )}
+
+          <div className="my-4 flex w-full max-w-md items-center gap-3 text-[10px] tracking-[0.2em] text-slate-500 uppercase">
+            <span className="h-px flex-1 bg-white/10" />
+            or connect optionally
+            <span className="h-px flex-1 bg-white/10" />
+          </div>
+          <div className="mb-4">
             <ConnectButton label="CONNECT WALLET" />
           </div>
         </>
@@ -119,9 +168,19 @@ export function AccessGate() {
               className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-white transition hover:bg-white/10"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Re-verify Wallet
+              Re-scan Wallet
             </button>
-            <ConnectButton accountStatus="address" showBalance={false} />
+            {isPastedMode ? (
+              <button
+                type="button"
+                onClick={clearPastedWallet}
+                className="rounded-lg bg-sky-400 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
+              >
+                Try Another Address
+              </button>
+            ) : (
+              <ConnectButton accountStatus="address" showBalance={false} />
+            )}
           </div>
         </>
       )}

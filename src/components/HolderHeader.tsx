@@ -27,6 +27,8 @@ export function HolderHeader() {
   const {
     activeNft,
     address,
+    isPastedMode,
+    clearPastedWallet,
     verification,
     selectNft,
     isWrongNetwork,
@@ -152,6 +154,19 @@ export function HolderHeader() {
             <span className="rounded-md border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs text-slate-300">
               {shortenAddress(address)}
             </span>
+          ) : isPastedMode && address ? (
+            <div className="flex items-center gap-2">
+              <span className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 font-mono text-xs text-slate-200">
+                {shortenAddress(address)}
+              </span>
+              <button
+                type="button"
+                onClick={clearPastedWallet}
+                className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-sky-400/40 hover:text-white"
+              >
+                Change
+              </button>
+            </div>
           ) : (
             <ConnectButton
               accountStatus={{ smallScreen: 'avatar', largeScreen: 'address' }}

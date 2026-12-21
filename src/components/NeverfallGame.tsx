@@ -122,13 +122,24 @@ export function NeverfallGame({
   const nftImgRef = useRef<HTMLImageElement | null>(null);
   const [nftLoaded, setNftLoaded] = useState(false);
 
-  // Load the holder's actual NFT image for use as the in-game character
+  // Load default NeverFlipped character image immediately; override with holder NFT image when available
   useEffect(() => {
-    setNftLoaded(false);
-    nftImgRef.current = null;
-    if (!tokenId || tokenId <= 0) return;
-
     let cancelled = false;
+    const defaultImg = new Image();
+    defaultImg.onload = () => {
+      if (!cancelled && !nftImgRef.current) {
+        nftImgRef.current = defaultImg;
+      }
+    };
+    defaultImg.src = '/character.avif';
+
+    setNftLoaded(false);
+    if (!tokenId || tokenId <= 0) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
     fetch(`/api/nft-image?tokenId=${tokenId}`)
       .then((r) => r.json())
       .then((data) => {
@@ -183,6 +194,8 @@ export function NeverfallGame({
     platforms: [] as Platform[],
     shards: [] as Shard[],
     particles: [] as Particle[],
+    levelBannerTimer: 0,
+    levelBannerText: '',
     stars: Array.from({ length: 48 }, () => ({
       x: Math.random() * CANVAS_W,
       y: Math.random() * (CANVAS_H - 60),
@@ -399,11 +412,17 @@ export function NeverfallGame({
 
       if (s.phase === 'playing') {
         s.elapsed += dt;
-        const newLevel = 1 + Math.floor(s.elapsed / 12);
+        const newLevel = 1 + Math.floor(s.elapsed / 10);
+        if (newLevel > s.level) {
+          s.levelBannerText = `LEVEL ${newLevel}`;
+          s.levelBannerTimer = 1.6;
+          spawnBurst(s.playerX + s.playerW / 2, s.playerY, palette.playerCore, 12);
+        }
         s.level = newLevel;
-        s.speed = Math.min(620, 310 + s.elapsed * 9.5);
+        if (s.levelBannerTimer > 0) s.levelBannerTimer = Math.max(0, s.levelBannerTimer - dt);
+        s.speed = Math.min(720, 325 + s.elapsed * 12.5 + (s.level - 1) * 14);
         s.distance += (s.speed * dt) / 14;
-        s.score += dt * 18 + (s.speed * dt) / 16;
+        s.score += dt * (20 + s.level * 2) + (s.speed * dt) / 15;
         s.gridOffset = (s.gridOffset + s.speed * dt * 0.4) % 48;
 
         // Stars parallax
@@ -442,16 +461,20 @@ export function NeverfallGame({
           if (p.hasObstacle) p.obstacleX -= s.speed * dt;
         }
 
-        // Spawn new platforms
+        // Spawn new platforms with escalating difficulty per level
         let rightMost = s.platforms.reduce((m, p) => Math.max(m, p.x + p.w), 0);
         while (rightMost < CANVAS_W + 420) {
-          const gap = 85 + Math.random() * Math.min(145, 70 + s.level * 12);
-          const w = 180 + Math.random() * 210;
+          const gap =
+            88 + Math.random() * Math.min(185, 68 + s.level * 18);
+          const minW = Math.max(125, 190 - s.level * 8);
+          const w = minW + Math.random() * Math.max(115, 210 - s.level * 10);
           const prevY = s.platforms[s.platforms.length - 1]?.y ?? 270;
-          const deltaY = (Math.random() - 0.5) * 110;
-          const y = Math.max(165, Math.min(345, prevY + deltaY));
-          const hasObstacle = s.level >= 2 && w > 240 && Math.random() < 0.42;
-          const obstacleX = rightMost + gap + w * (0.45 + Math.random() * 0.25);
+          const deltaY = (Math.random() - 0.5) * Math.min(155, 100 + s.level * 10);
+          const y = Math.max(155, Math.min(350, prevY + deltaY));
+          const obstacleChance = Math.min(0.72, 0.25 + s.level * 0.1);
+          const hasObstacle = s.level >= 2 && w > 185 && Math.random() < obstacleChance;
+          const obstacleX = rightMost + gap + w * (0.42 + Math.random() * 0.3);
+          const obstacleH = s.level >= 3 && Math.random() < 0.45 ? 32 : 26;
 
           s.platforms.push({
             x: rightMost + gap,
@@ -460,7 +483,7 @@ export function NeverfallGame({
             h: 22,
             hasObstacle,
             obstacleX,
-            obstacleH: 26,
+            obstacleH,
           });
 
           // Spawn collectible shards above platform
@@ -682,6 +705,18 @@ export function NeverfallGame({
         }
       }
       ctx.restore();
+
+      // Level-up banner on canvas
+      if (s.levelBannerTimer > 0) {
+        const alpha = Math.min(1, s.levelBannerTimer * 1.4);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = '700 22px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = palette.platformTop;
+        ctx.fillText(s.levelBannerText, CANVAS_W / 2, 74 - (1.6 - s.levelBannerTimer) * 10);
+        ctx.restore();
+      }
 
       rafRef.current = requestAnimationFrame(loop);
     };

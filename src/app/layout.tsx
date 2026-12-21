@@ -18,6 +18,11 @@ export const metadata: Metadata = {
   title: 'NEVERFLIPPED — Holder Arcade',
   description:
     'Exclusive arcade experience for holders of the 1,500 NeverFlipped NFT collection. Hold longer. Play harder. Never flip.',
+  icons: {
+    icon: '/neverflipped.avif',
+    shortcut: '/neverflipped.avif',
+    apple: '/neverflipped.avif',
+  },
 };
 
 export default function RootLayout({

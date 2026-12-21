@@ -378,6 +378,7 @@ export function NeverfallGame({
   // Keyboard controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
       if (
         e.code === 'Space' ||
         e.code === 'ArrowUp' ||
@@ -412,7 +413,7 @@ export function NeverfallGame({
 
       if (s.phase === 'playing') {
         s.elapsed += dt;
-        const newLevel = 1 + Math.floor(s.elapsed / 10);
+        const newLevel = 1 + Math.floor(s.elapsed / 15);
         if (newLevel > s.level) {
           s.levelBannerText = `LEVEL ${newLevel}`;
           s.levelBannerTimer = 1.6;
@@ -420,7 +421,7 @@ export function NeverfallGame({
         }
         s.level = newLevel;
         if (s.levelBannerTimer > 0) s.levelBannerTimer = Math.max(0, s.levelBannerTimer - dt);
-        s.speed = Math.min(720, 325 + s.elapsed * 12.5 + (s.level - 1) * 14);
+        s.speed = Math.min(540, 275 + s.elapsed * 6.5 + (s.level - 1) * 8);
         s.distance += (s.speed * dt) / 14;
         s.score += dt * (20 + s.level * 2) + (s.speed * dt) / 15;
         s.gridOffset = (s.gridOffset + s.speed * dt * 0.4) % 48;
@@ -461,20 +462,20 @@ export function NeverfallGame({
           if (p.hasObstacle) p.obstacleX -= s.speed * dt;
         }
 
-        // Spawn new platforms with escalating difficulty per level
+        // Spawn new platforms with balanced difficulty per level
         let rightMost = s.platforms.reduce((m, p) => Math.max(m, p.x + p.w), 0);
         while (rightMost < CANVAS_W + 420) {
           const gap =
-            88 + Math.random() * Math.min(185, 68 + s.level * 18);
-          const minW = Math.max(125, 190 - s.level * 8);
-          const w = minW + Math.random() * Math.max(115, 210 - s.level * 10);
+            72 + Math.random() * Math.min(125, 48 + s.level * 10);
+          const minW = Math.max(165, 225 - s.level * 6);
+          const w = minW + Math.random() * Math.max(140, 210 - s.level * 6);
           const prevY = s.platforms[s.platforms.length - 1]?.y ?? 270;
-          const deltaY = (Math.random() - 0.5) * Math.min(155, 100 + s.level * 10);
-          const y = Math.max(155, Math.min(350, prevY + deltaY));
-          const obstacleChance = Math.min(0.72, 0.25 + s.level * 0.1);
-          const hasObstacle = s.level >= 2 && w > 185 && Math.random() < obstacleChance;
-          const obstacleX = rightMost + gap + w * (0.42 + Math.random() * 0.3);
-          const obstacleH = s.level >= 3 && Math.random() < 0.45 ? 32 : 26;
+          const deltaY = (Math.random() - 0.5) * Math.min(100, 70 + s.level * 6);
+          const y = Math.max(175, Math.min(340, prevY + deltaY));
+          const obstacleChance = Math.min(0.45, 0.16 + s.level * 0.06);
+          const hasObstacle = s.level >= 2 && w > 240 && Math.random() < obstacleChance;
+          const obstacleX = rightMost + gap + w * (0.48 + Math.random() * 0.24);
+          const obstacleH = s.level >= 4 && Math.random() < 0.3 ? 28 : 22;
 
           s.platforms.push({
             x: rightMost + gap,
@@ -505,12 +506,12 @@ export function NeverfallGame({
         // Platform & obstacle collisions
         for (const p of s.platforms) {
           const horizOverlap =
-            s.playerX + s.playerW - 4 > p.x && s.playerX + 4 < p.x + p.w;
+            s.playerX + s.playerW - 2 > p.x && s.playerX + 2 < p.x + p.w;
           const currBottom = s.playerY + s.playerH;
           if (
             horizOverlap &&
             s.vy >= 0 &&
-            prevBottom <= p.y + 10 &&
+            prevBottom <= p.y + 16 &&
             currBottom >= p.y
           ) {
             s.playerY = p.y - s.playerH;
@@ -522,9 +523,9 @@ export function NeverfallGame({
             const ox = p.obstacleX;
             const oy = p.y - p.obstacleH;
             const hit =
-              s.playerX + s.playerW - 6 > ox - 10 &&
-              s.playerX + 6 < ox + 10 &&
-              s.playerY + s.playerH - 4 > oy;
+              s.playerX + s.playerW - 8 > ox - 7 &&
+              s.playerX + 8 < ox + 7 &&
+              s.playerY + s.playerH - 5 > oy;
             if (hit) {
               spawnBurst(s.playerX + s.playerW / 2, s.playerY + s.playerH / 2, palette.obstacle, 18);
               s.phase = 'gameover';
